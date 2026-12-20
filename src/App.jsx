@@ -28,7 +28,7 @@ function LoadingCurtain() {
       }`}
     >
       <img
-        src="/logo-blond-brothers.svg"
+        src={`${import.meta.env.BASE_URL}logo-blond-brothers.svg`}
         alt="Blond Brothers"
         className="mb-6 h-20 w-auto opacity-95"
       />
@@ -95,7 +95,7 @@ export default function App() {
             aria-label="Blond Brothers Home"
           >
             <img
-              src="/logo-blond-brothers.svg"
+              src={`${import.meta.env.BASE_URL}logo-blond-brothers.svg`}
               alt="Blond Brothers"
               className="h-11 w-auto drop-shadow-[0_4px_16px_rgba(0,0,0,0.65)] md:h-14"
             />

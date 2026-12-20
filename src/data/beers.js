@@ -22,7 +22,7 @@ export const BEERS = [
     volume: '33 cl',
     servingTemp: '4° – 6° C',
     mockupFile: 'Offside.png',
-    labelTexture: '/textures/labels/Offside.png',
+    labelTexture: `${import.meta.env.BASE_URL}textures/labels/Offside.png`,
     shape: 'longneck',
     glass: {
       color: '#a97409',
@@ -80,7 +80,7 @@ export const BEERS = [
     volume: '33 cl',
     servingTemp: '6° – 8° C',
     mockupFile: 'Bubu.png',
-    labelTexture: '/textures/labels/Bubu.png',
+    labelTexture: `${import.meta.env.BASE_URL}textures/labels/Bubu.png`,
     shape: 'longneck',
     glass: {
       color: '#7c3908',
@@ -138,7 +138,7 @@ export const BEERS = [
     volume: '33 cl',
     servingTemp: '4° – 6° C',
     mockupFile: 'Blanche.png',
-    labelTexture: '/textures/labels/Blanche.png',
+    labelTexture: `${import.meta.env.BASE_URL}textures/labels/Blanche.png`,
     shape: 'longneck',
     glass: {
       color: '#a87d14',
@@ -196,7 +196,7 @@ export const BEERS = [
     volume: '33 cl',
     servingTemp: '6° – 8° C',
     mockupFile: 'Pitch.png',
-    labelTexture: '/textures/labels/Pitch.png',
+    labelTexture: `${import.meta.env.BASE_URL}textures/labels/Pitch.png`,
     shape: 'longneck',
     glass: {
       color: '#9b670b',
@@ -254,7 +254,7 @@ export const BEERS = [
     volume: '33 cl',
     servingTemp: '8° – 10° C',
     mockupFile: 'Nice.png',
-    labelTexture: '/textures/labels/Nice.png',
+    labelTexture: `${import.meta.env.BASE_URL}textures/labels/Nice.png`,
     shape: 'longneck',
     glass: {
       color: '#9c6c0b',
@@ -312,7 +312,7 @@ export const BEERS = [
     volume: '33 cl',
     servingTemp: '6° – 8° C',
     mockupFile: 'AdriaCosta.png',
-    labelTexture: '/textures/labels/AdriaCosta.png',
+    labelTexture: `${import.meta.env.BASE_URL}textures/labels/AdriaCosta.png`,
     shape: 'longneck',
     glass: {
       color: '#8f5d0a',
@@ -370,7 +370,7 @@ export const BEERS = [
     volume: '33 cl',
     servingTemp: '4° – 6° C',
     mockupFile: 'Fuorigioco.png',
-    labelTexture: '/textures/labels/Fuorigioco.png',
+    labelTexture: `${import.meta.env.BASE_URL}textures/labels/Fuorigioco.png`,
     shape: 'longneck',
     glass: {
       color: '#bc7806',
@@ -428,7 +428,7 @@ export const BEERS = [
     volume: '33 cl',
     servingTemp: '4° – 6° C',
     mockupFile: 'Gose-Nostre.png',
-    labelTexture: '/textures/labels/Gose-Nostre.png',
+    labelTexture: `${import.meta.env.BASE_URL}textures/labels/Gose-Nostre.png`,
     shape: 'longneck',
     glass: {
       color: '#bfa140',
@@ -486,7 +486,7 @@ export const BEERS = [
     volume: '33 cl',
     servingTemp: '6° – 8° C',
     mockupFile: 'Whirpool.png',
-    labelTexture: '/textures/labels/Whirpool.png',
+    labelTexture: `${import.meta.env.BASE_URL}textures/labels/Whirpool.png`,
     shape: 'longneck',
     glass: {
       color: '#b06808',
