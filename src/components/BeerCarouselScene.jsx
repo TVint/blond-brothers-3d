@@ -103,6 +103,7 @@ function CarouselBottleSlot({
   index,
   total,
   ringRadius,
+  tableSurfaceY,
   carouselAngleRef,
   selectedId,
   heroId,
@@ -120,7 +121,7 @@ function CarouselBottleSlot({
   const isHero = !hasSelection && heroId === beer.id;
 
   // Animated state driven by GSAP (0 = in carousel, 1 = selected/receded)
-  const baseScale = isMobile ? 0.65 : 0.74;
+  const baseScale = isMobile ? 0.52 : 0.58;
   const animState = useRef({
     blend: 0, // 0 = carousel ring, 1 = focused position
     recede: 0, // 0 = normal, 1 = pushed back & faded out
@@ -151,7 +152,7 @@ function CarouselBottleSlot({
         blend: 1,
         recede: 0,
         opacity: 1,
-        scale: isMobile ? 0.65 : 0.78,
+        scale: isMobile ? 0.52 : 0.62,
         duration: 1.05,
         ease: 'power3.inOut',
       });
@@ -190,14 +191,19 @@ function CarouselBottleSlot({
     const ringZ = Math.cos(a) * r;
     const frontFactor = (Math.cos(a) + 1) * 0.5; // 1 at front, 0 at back
 
-    // Elevated base Y so the bottle & its label sit high and completely clear of the bottom HUD
-    const baseElevationY = isMobile ? 0.58 : 0.42;
-    const hoverLift = hovered && !hasSelection ? 0.06 : 0;
-    const ringY = baseElevationY + hoverLift - recede * 1.1;
+    // Subtle scale emphasis for the front bottle in carousel
+    const heroScaleBoost = !hasSelection ? 1 + Math.pow(frontFactor, 5) * 0.05 : 1;
+    const hoverScale = hovered && !hasSelection ? 1.025 : 1;
+    const finalScale = scale * heroScaleBoost * hoverScale;
+    groupRef.current.scale.setScalar(finalScale);
 
-    // Target hero inspection coordinates (elevated so full label & bottle remain unobstructed)
-    const targetX = isMobile ? 0.0 : -1.55;
-    const targetY = isMobile ? 1.08 : 0.48;
+    // Keep bottle base resting flush on tableSurfaceY so smaller bottles never float or sink
+    const hoverLift = hovered && !hasSelection ? 0.05 : 0;
+    const ringY = tableSurfaceY + 1.62 * finalScale + hoverLift - recede * 1.1;
+
+    // Target hero inspection coordinates (flush on tabletop on desktop, upper half on mobile)
+    const targetX = isMobile ? 0.0 : -1.45;
+    const targetY = isMobile ? 0.94 : tableSurfaceY + 1.62 * finalScale;
     const targetZ = isMobile ? 3.2 : 4.2;
 
     // Smooth blend between carousel ring and inspection hero spot
@@ -206,7 +212,7 @@ function CarouselBottleSlot({
     const finalZ = THREE.MathUtils.lerp(ringZ, targetZ, blend);
 
     // Gentle idle breathing when selected
-    const breathe = isSelected ? Math.sin(state.clock.elapsedTime * 1.5) * 0.025 : 0;
+    const breathe = isSelected ? Math.sin(state.clock.elapsedTime * 1.5) * 0.02 : 0;
     groupRef.current.position.set(finalX, finalY + breathe, finalZ);
 
     // Rotation:
@@ -221,12 +227,6 @@ function CarouselBottleSlot({
     } else {
       groupRef.current.rotation.y = ringRotY;
     }
-
-    // Subtle scale emphasis for the front bottle in carousel
-    const heroScaleBoost = !hasSelection ? 1 + Math.pow(frontFactor, 5) * 0.08 : 1;
-    const hoverScale = hovered && !hasSelection ? 1.03 : 1;
-    const finalScale = scale * heroScaleBoost * hoverScale;
-    groupRef.current.scale.setScalar(finalScale);
 
     // Hide completely faded bottles for zero overdraw
     groupRef.current.visible = animState.current.opacity > 0.02;
@@ -309,7 +309,7 @@ export default function BeerCarouselScene({
   const [heroId, setHeroId] = useState(BEERS[0].id);
   const lastHeroIdRef = useRef(BEERS[0].id);
 
-  const ringRadius = isMobile ? 3.85 : 4.65;
+  const ringRadius = isMobile ? 3.55 : 4.35;
   const tableSurfaceY = isMobile ? -0.47 : -0.78;
 
   // Responsive camera framing — slightly below the elevated label midline, looking subtly upward
@@ -389,7 +389,7 @@ export default function BeerCarouselScene({
   // Spotlight target & position tracking (illuminates only the focused/selected bottle)
   const heroSpotTarget = useMemo(() => {
     if (selectedBeer) {
-      return isMobile ? [0.0, 0.05, 3.2] : [-1.55, -0.78, 4.2];
+      return isMobile ? [0.0, 0.1, 3.2] : [-1.45, -0.78, 4.2];
     }
     return isMobile ? [0.0, -0.47, ringRadius] : [0.0, -0.78, ringRadius];
   }, [selectedBeer, isMobile, ringRadius]);
@@ -809,6 +809,7 @@ export default function BeerCarouselScene({
             index={index}
             total={BEERS.length}
             ringRadius={ringRadius}
+            tableSurfaceY={tableSurfaceY}
             carouselAngleRef={carouselAngleRef}
             selectedId={selectedBeer?.id ?? null}
             heroId={heroId}
