@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "extract-labels": "node scripts/extract-labels.mjs"
+    "extract-labels": "node scripts/extract-labels.mjs",
+    "generate-icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.0.8",

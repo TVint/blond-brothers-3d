@@ -296,16 +296,16 @@ export default function BeerCarouselScene({
 
   const ringRadius = isMobile ? 3.85 : 4.65;
 
-  // Responsive camera framing — low, nearly parallel to the round table surface
+  // Responsive camera framing — heroic low-angle slightly below label midline, tilting subtly upward
   useEffect(() => {
-    const targetCamPos = isMobile ? [0, 0.32, 11.8] : [0, 0.22, 10.4];
+    const targetCamPos = isMobile ? [0, -0.62, 11.85] : [0, -0.76, 10.45];
     gsap.to(camera.position, {
       x: targetCamPos[0],
       y: targetCamPos[1],
       z: targetCamPos[2],
       duration: 0.8,
       ease: 'power2.out',
-      onUpdate: () => camera.lookAt(0, isMobile ? -0.22 : -0.34, 0),
+      onUpdate: () => camera.lookAt(0, isMobile ? -0.02 : -0.14, 0),
     });
   }, [isMobile, camera]);
 
@@ -634,6 +634,15 @@ export default function BeerCarouselScene({
         targetPos={heroSpotTarget}
         color={selectedBeer ? selectedBeer.palette.textAccent : '#fff3d6'}
         active={Boolean(selectedBeer)}
+      />
+
+      {/* Subtle front-low studio fill light dedicated to illuminating the front/selected label from below */}
+      <pointLight
+        position={[selectedBeer && !isMobile ? -1.1 : 0.0, -0.68, 7.5]}
+        intensity={selectedBeer ? 1.5 : 1.15}
+        distance={5.4}
+        decay={2}
+        color="#fff6e5"
       />
 
       {/* Sculpting Lateral Rim Lights (subdued in carousel, focused when a beer is selected) */}

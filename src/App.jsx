@@ -165,7 +165,7 @@ export default function App() {
         <Canvas
           shadows
           dpr={[1, 2]}
-          camera={{ position: [0, 0.22, 10.4], fov: 34, near: 0.1, far: 60 }}
+          camera={{ position: [0, -0.76, 10.45], fov: 34, near: 0.1, far: 60 }}
           gl={{
             antialias: true,
             toneMapping: THREE.ACESFilmicToneMapping,
