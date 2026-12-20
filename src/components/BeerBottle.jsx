@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { Html, useTexture } from '@react-three/drei';
-import { getCondensationMaps, createLabelFoilMaps } from '../utils/proceduralTextures';
+import { createLabelFoilMaps } from '../utils/proceduralTextures';
 
 // Shared procedural geometries (created once for all 9 bottles -> rock-solid 60fps)
 let sharedGeometries = null;
@@ -184,7 +184,6 @@ export default function BeerBottle({
   const [activeHotspot, setActiveHotspot] = useState(null);
 
   const geometries = useMemo(() => getBottleGeometries(), []);
-  const condensation = useMemo(() => getCondensationMaps(), []);
 
   const labelMap = useTexture(beer.labelTexture);
 
@@ -202,7 +201,6 @@ export default function BeerBottle({
 
   // Subtle highlight boost for the front/selected bottle
   const envBoost = isSelected ? 1.85 : isHero ? 1.55 : 0.85;
-  const normalScaleVec = useMemo(() => new THREE.Vector2(0.24, 0.24), []);
 
   // Placeholder hook for future GLB support
   void glbUrl;
@@ -226,7 +224,7 @@ export default function BeerBottle({
         />
       </mesh>
 
-      {/* Outer physical glass with condensation droplets */}
+      {/* Outer clean physical glass */}
       <mesh geometry={geometries.glassGeo} castShadow receiveShadow>
         <meshPhysicalMaterial
           color={beer.glass.color}
@@ -235,12 +233,9 @@ export default function BeerBottle({
           thickness={beer.glass.thickness}
           attenuationColor={beer.glass.attenuationColor}
           attenuationDistance={0.75}
-          roughness={0.28}
-          roughnessMap={condensation.roughnessMap}
-          normalMap={condensation.normalMap}
-          normalScale={normalScaleVec}
-          clearcoat={0.95}
-          clearcoatRoughness={0.08}
+          roughness={0.07}
+          clearcoat={1.0}
+          clearcoatRoughness={0.04}
           envMapIntensity={envBoost}
           transparent={opacity < 0.99}
           opacity={opacity}

@@ -35,11 +35,12 @@ function CarouselBottleSlot({
   const isHero = !hasSelection && heroId === beer.id;
 
   // Animated state driven by GSAP (0 = in carousel, 1 = selected/receded)
+  const baseScale = isMobile ? 0.66 : 0.76;
   const animState = useRef({
     blend: 0, // 0 = carousel ring, 1 = focused position
     recede: 0, // 0 = normal, 1 = pushed back & faded out
     opacity: 1,
-    scale: 1,
+    scale: baseScale,
   });
 
   // Update cursor when hovering clickable bottles
@@ -65,7 +66,7 @@ function CarouselBottleSlot({
         blend: 1,
         recede: 0,
         opacity: 1,
-        scale: isMobile ? 0.92 : 1.12,
+        scale: isMobile ? 0.66 : 0.82,
         duration: 1.05,
         ease: 'power3.inOut',
       });
@@ -74,7 +75,7 @@ function CarouselBottleSlot({
         blend: 0,
         recede: 1,
         opacity: 0.0,
-        scale: 0.72,
+        scale: baseScale * 0.75,
         duration: 0.75,
         ease: 'power3.out',
       });
@@ -83,12 +84,12 @@ function CarouselBottleSlot({
         blend: 0,
         recede: 0,
         opacity: 1,
-        scale: 1,
+        scale: baseScale,
         duration: 0.9,
         ease: 'power3.inOut',
       });
     }
-  }, [isSelected, hasSelection, isMobile]);
+  }, [isSelected, hasSelection, isMobile, baseScale]);
 
   const baseAngle = (index / total) * Math.PI * 2;
 
@@ -110,9 +111,9 @@ function CarouselBottleSlot({
     const ringY = heroLift + hoverLift - recede * 1.1;
 
     // Target hero inspection coordinates (center-left on desktop, top-center on mobile)
-    const targetX = isMobile ? 0.0 : -1.65;
-    const targetY = isMobile ? 0.78 : -0.02;
-    const targetZ = isMobile ? 3.55 : 4.65;
+    const targetX = isMobile ? 0.0 : -1.55;
+    const targetY = isMobile ? 0.88 : 0.04;
+    const targetZ = isMobile ? 3.2 : 4.2;
 
     // Smooth blend between carousel ring and inspection hero spot
     const finalX = THREE.MathUtils.lerp(ringX, targetX, blend);
@@ -213,14 +214,14 @@ export default function BeerCarouselScene({
 
   // Responsive camera framing
   useEffect(() => {
-    const targetCamPos = isMobile ? [0, 1.55, 11.4] : [0, 1.38, 9.7];
+    const targetCamPos = isMobile ? [0, 1.35, 11.6] : [0, 1.25, 10.3];
     gsap.to(camera.position, {
       x: targetCamPos[0],
       y: targetCamPos[1],
       z: targetCamPos[2],
       duration: 0.8,
       ease: 'power2.out',
-      onUpdate: () => camera.lookAt(0, isMobile ? -0.1 : -0.18, 0),
+      onUpdate: () => camera.lookAt(0, isMobile ? -0.05 : -0.1, 0),
     });
   }, [isMobile, camera]);
 
@@ -454,11 +455,6 @@ export default function BeerCarouselScene({
     }
   });
 
-  const mistAnchor = useMemo(
-    () => (isMobile ? [0.0, -0.78, 3.55] : [-1.65, -1.62, 4.65]),
-    [isMobile]
-  );
-
   return (
     <>
       {/* Procedural Studio Softbox Environment (zero external HDRI latency, crisp vertical glass speculars) */}
@@ -556,15 +552,14 @@ export default function BeerCarouselScene({
         ))}
       </group>
 
-      {/* Atmospheric Bokeh Bubbles + Cold Mist Veil */}
+      {/* Atmospheric Bokeh Bubbles */}
       <AtmosphereEffects
         active={Boolean(selectedBeer)}
         accentColor={selectedBeer?.palette.accent || NEUTRAL_THEME.accent}
-        mistAnchor={mistAnchor}
       />
 
       {/* Semi-reflective dark studio floor + crisp contact shadows */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.66, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.32, 0]} receiveShadow>
         <planeGeometry args={[60, 60]} />
         <meshStandardMaterial
           color="#0a0a0d"
@@ -575,7 +570,7 @@ export default function BeerCarouselScene({
       </mesh>
 
       <ContactShadows
-        position={[0, -1.65, 0]}
+        position={[0, -1.31, 0]}
         opacity={0.72}
         scale={18}
         blur={2.1}
