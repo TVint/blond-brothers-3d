@@ -109,6 +109,7 @@ function CarouselBottleSlot({
   inspectRotYRef,
   isMobile,
   onSelect,
+  onFocusIndex,
   isDraggingRef,
 }) {
   const groupRef = useRef();
@@ -208,9 +209,8 @@ function CarouselBottleSlot({
     groupRef.current.position.set(finalX, finalY + breathe, finalZ);
 
     // Rotation:
-    // In carousel: face outward (or gently angled toward camera for front bottles)
-    // In inspection: strictly locked to inspectRotYRef.current in [-PI/4, +PI/4]
-    const ringRotY = Math.atan2(ringX, ringZ) * 0.32;
+    // Smooth continuous outward turn (zero discontinuity at back of table)
+    const ringRotY = Math.sin(a) * 0.35;
     if (blend > 0.01) {
       groupRef.current.rotation.y = THREE.MathUtils.lerp(
         ringRotY,
@@ -242,7 +242,11 @@ function CarouselBottleSlot({
           e.stopPropagation();
           if (isDraggingRef.current) return;
           if (!hasSelection) {
-            onSelect(beer);
+            if (isHero) {
+              onSelect(beer);
+            } else {
+              onFocusIndex(index);
+            }
           }
         }}
         onPointerOver={(e) => {
@@ -277,15 +281,23 @@ export default function BeerCarouselScene({
   const spotTarget = useMemo(() => new THREE.Object3D(), []);
   const labelSpotTarget = useMemo(() => new THREE.Object3D(), []);
 
-  // Carousel physics refs
+  // Carousel physics refs (slot-snapped one-by-one smooth gliding)
+  const SLOT_ANGLE = (Math.PI * 2) / BEERS.length;
   const carouselAngleRef = useRef(0);
-  const carouselVelocityRef = useRef(0);
+  const targetCarouselAngleRef = useRef(0);
+  const dragBaseAngleRef = useRef(0);
+  const dragStartSlotRef = useRef(0);
   const pointerDownRef = useRef(false);
   const pointerStartXRef = useRef(0);
   const lastPointerXRef = useRef(0);
+  const lastPointerTimeRef = useRef(0);
+  const swipeVelocityXRef = useRef(0);
   const dragDistanceRef = useRef(0);
   const isDraggingRef = useRef(false);
-  const lastInteractionTimeRef = useRef(0);
+  const lastInteractionTimeRef = useRef(performance.now());
+  const lastIdleStepTimeRef = useRef(performance.now());
+  const wheelAccumRef = useRef(0);
+  const wheelLockUntilRef = useRef(0);
 
   // Selected bottle inspection rotation (strictly clamped to [-PI/4, +PI/4] with elastic damping)
   const inspectRotYRef = useRef(0);
@@ -311,38 +323,66 @@ export default function BeerCarouselScene({
     });
   }, [isMobile, camera]);
 
+  // Helper: step exactly +1 or -1 bottle slot cleanly
+  const stepCarouselBy = useMemo(
+    () => (slotDelta) => {
+      const currentSlot = Math.round(targetCarouselAngleRef.current / SLOT_ANGLE);
+      targetCarouselAngleRef.current = (currentSlot + slotDelta) * SLOT_ANGLE;
+      const now = performance.now();
+      lastInteractionTimeRef.current = now;
+      lastIdleStepTimeRef.current = now;
+    },
+    [SLOT_ANGLE]
+  );
+
+  // Helper: glide along shortest arc along the table to a specific beer index
+  const focusCarouselIndex = useMemo(
+    () => (idx) => {
+      const TWO_PI = Math.PI * 2;
+      const desired = -(idx / BEERS.length) * TWO_PI;
+      const rawDiff = desired - targetCarouselAngleRef.current;
+      const shortestDiff = ((((rawDiff % TWO_PI) + TWO_PI + Math.PI) % TWO_PI) - Math.PI);
+      const targetSlot = Math.round((targetCarouselAngleRef.current + shortestDiff) / SLOT_ANGLE);
+      targetCarouselAngleRef.current = targetSlot * SLOT_ANGLE;
+      const now = performance.now();
+      lastInteractionTimeRef.current = now;
+      lastIdleStepTimeRef.current = now;
+    },
+    [SLOT_ANGLE]
+  );
+
   // Expose step-next / step-prev helpers to parent UI buttons
   useEffect(() => {
     if (!carouselControlRef) return;
     carouselControlRef.current = {
       step: (dir) => {
         if (selectedBeer) return;
-        const stepAngle = (Math.PI * 2) / BEERS.length;
-        carouselVelocityRef.current += dir * stepAngle * 0.18;
-        lastInteractionTimeRef.current = performance.now();
+        // dir = +1 (prev / left arrow), dir = -1 (next / right arrow)
+        stepCarouselBy(dir > 0 ? 1 : -1);
       },
       focusBeerIndex: (idx) => {
         if (selectedBeer) return;
-        const targetAngle = -((idx / BEERS.length) * Math.PI * 2);
-        // Shortest angular distance
-        let diff = targetAngle - carouselAngleRef.current;
-        diff = ((diff + Math.PI) % (Math.PI * 2)) - Math.PI;
-        if (diff < -Math.PI) diff += Math.PI * 2;
-        carouselVelocityRef.current = diff * 0.16;
-        lastInteractionTimeRef.current = performance.now();
+        focusCarouselIndex(idx);
       },
     };
-  }, [carouselControlRef, selectedBeer]);
+  }, [carouselControlRef, selectedBeer, stepCarouselBy, focusCarouselIndex]);
 
-  // Reset inspection rotation smoothly when selecting/deselecting a bottle
+  // Reset inspection rotation & align table slot smoothly when selecting a bottle
   useEffect(() => {
     if (selectedBeer) {
       inspectTargetRotYRef.current = 0;
       inspectRotYRef.current = 0;
       inspectVelRef.current = 0;
-      carouselVelocityRef.current = 0;
+      const idx = BEERS.findIndex((b) => b.id === selectedBeer.id);
+      if (idx !== -1) {
+        focusCarouselIndex(idx);
+      }
+    } else {
+      const now = performance.now();
+      lastInteractionTimeRef.current = now;
+      lastIdleStepTimeRef.current = now;
     }
-  }, [selectedBeer]);
+  }, [selectedBeer, focusCarouselIndex]);
 
   // Spotlight target & position tracking (illuminates only the focused/selected bottle)
   const heroSpotTarget = useMemo(() => {
@@ -466,39 +506,64 @@ export default function BeerCarouselScene({
     const onWheel = (e) => {
       if (selectedBeer) return;
       e.preventDefault();
+      const now = performance.now();
+      lastInteractionTimeRef.current = now;
+      lastIdleStepTimeRef.current = now;
+
+      // Cooldown prevents inertial trackpad bursts from skipping multiple bottles
+      if (now < wheelLockUntilRef.current) return;
+
       const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      carouselVelocityRef.current += delta * 0.00024;
-      lastInteractionTimeRef.current = performance.now();
+      wheelAccumRef.current += delta;
+
+      if (Math.abs(wheelAccumRef.current) >= 36) {
+        const dir = wheelAccumRef.current > 0 ? -1 : 1;
+        stepCarouselBy(dir);
+        wheelAccumRef.current = 0;
+        wheelLockUntilRef.current = now + 340;
+      }
     };
 
     const onPointerDown = (e) => {
+      const now = performance.now();
       pointerDownRef.current = true;
       pointerStartXRef.current = e.clientX;
       lastPointerXRef.current = e.clientX;
+      lastPointerTimeRef.current = now;
+      swipeVelocityXRef.current = 0;
       dragDistanceRef.current = 0;
       isDraggingRef.current = false;
-      lastInteractionTimeRef.current = performance.now();
-      if (selectedBeer) {
+      lastInteractionTimeRef.current = now;
+      lastIdleStepTimeRef.current = now;
+
+      if (!selectedBeer) {
+        dragStartSlotRef.current = Math.round(targetCarouselAngleRef.current / SLOT_ANGLE);
+        dragBaseAngleRef.current = dragStartSlotRef.current * SLOT_ANGLE;
+      } else {
         dom.style.cursor = 'grabbing';
       }
     };
 
     const onPointerMove = (e) => {
       if (!pointerDownRef.current) return;
+      const now = performance.now();
       const dx = e.clientX - lastPointerXRef.current;
+      const dtMs = Math.max(8, now - lastPointerTimeRef.current);
+      swipeVelocityXRef.current = dx / dtMs;
       lastPointerXRef.current = e.clientX;
+      lastPointerTimeRef.current = now;
       dragDistanceRef.current += Math.abs(dx);
 
       if (dragDistanceRef.current > 6) {
         isDraggingRef.current = true;
       }
 
-      lastInteractionTimeRef.current = performance.now();
+      lastInteractionTimeRef.current = now;
+      lastIdleStepTimeRef.current = now;
 
       if (selectedBeer) {
         // Rubber-band resistance approaching +/- 45 deg; never reveals back!
         const nextRaw = inspectTargetRotYRef.current + dx * 0.0068;
-        // Soft asymptotic clamp strictly within [-MAX_INSPECT_ANGLE, +MAX_INSPECT_ANGLE]
         if (Math.abs(nextRaw) <= MAX_INSPECT_ANGLE * 0.85) {
           inspectTargetRotYRef.current = nextRaw;
         } else {
@@ -508,22 +573,43 @@ export default function BeerCarouselScene({
           inspectTargetRotYRef.current = sign * Math.min(MAX_INSPECT_ANGLE, damped);
         }
       } else {
-        carouselVelocityRef.current += dx * 0.00072;
+        // 1:1 controlled drag preview clamped to +/- 1 bottle slot so it never whips across
+        const totalDx = e.clientX - pointerStartXRef.current;
+        const previewDelta = THREE.MathUtils.clamp(
+          totalDx * 0.0036,
+          -SLOT_ANGLE * 1.15,
+          SLOT_ANGLE * 1.15
+        );
+        targetCarouselAngleRef.current = dragBaseAngleRef.current + previewDelta;
       }
     };
 
-    const onPointerUp = () => {
+    const onPointerUp = (e) => {
+      if (!pointerDownRef.current) return;
       pointerDownRef.current = false;
+
       if (selectedBeer) {
         dom.style.cursor = 'grab';
-        // Clamp target softly back inside comfortable limit on release (elastic spring pull-back)
         inspectTargetRotYRef.current = THREE.MathUtils.clamp(
           inspectTargetRotYRef.current,
           -MAX_INSPECT_ANGLE * 0.92,
           MAX_INSPECT_ANGLE * 0.92
         );
+      } else if (isDraggingRef.current) {
+        // Snap strictly by -1, 0, or +1 bottle slot from where the drag started
+        const totalDx = (e.clientX ?? lastPointerXRef.current) - pointerStartXRef.current;
+        const angleMoved = totalDx * 0.0036;
+        const flick = swipeVelocityXRef.current;
+
+        let slotStep = 0;
+        if (angleMoved > SLOT_ANGLE * 0.2 || flick > 0.32) {
+          slotStep = 1;
+        } else if (angleMoved < -SLOT_ANGLE * 0.2 || flick < -0.32) {
+          slotStep = -1;
+        }
+        targetCarouselAngleRef.current = (dragStartSlotRef.current + slotStep) * SLOT_ANGLE;
       }
-      // Clear dragging flag right after click event fires
+
       setTimeout(() => {
         isDraggingRef.current = false;
       }, 30);
@@ -540,28 +626,38 @@ export default function BeerCarouselScene({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
     };
-  }, [gl, selectedBeer]);
+  }, [gl, selectedBeer, SLOT_ANGLE, stepCarouselBy]);
 
   // Physics loop (60fps)
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
 
     if (!selectedBeer) {
-      // Very slow luxury idle auto-rotation after 1.6s of inactivity
-      const idleMs = performance.now() - lastInteractionTimeRef.current;
-      if (!pointerDownRef.current && idleMs > 1600) {
-        carouselAngleRef.current += 0.085 * dt;
+      // Gentle one-by-one idle turntable step every 4.5s of inactivity
+      const now = performance.now();
+      if (
+        !pointerDownRef.current &&
+        now - lastInteractionTimeRef.current > 4500 &&
+        now - lastIdleStepTimeRef.current > 4500
+      ) {
+        const currentSlot = Math.round(targetCarouselAngleRef.current / SLOT_ANGLE);
+        targetCarouselAngleRef.current = (currentSlot - 1) * SLOT_ANGLE;
+        lastIdleStepTimeRef.current = now;
       }
 
-      // Inertial velocity & physical damping
-      carouselAngleRef.current += carouselVelocityRef.current;
-      carouselVelocityRef.current *= Math.pow(0.06, dt);
-      if (Math.abs(carouselVelocityRef.current) < 0.00005) {
-        carouselVelocityRef.current = 0;
-      }
+      // Smooth critically-damped glide toward target bottle slot (zero overshoot, zero jumping)
+      const prevAngle = carouselAngleRef.current;
+      const dampLambda = pointerDownRef.current ? 14 : 6.2;
+      carouselAngleRef.current = THREE.MathUtils.damp(
+        carouselAngleRef.current,
+        targetCarouselAngleRef.current,
+        dampLambda,
+        dt
+      );
 
-      // Feed carousel speed to subtle Web Audio air-whoosh
-      soundEngine.updateScrollWhoosh(carouselVelocityRef.current);
+      // Feed actual angular velocity to subtle Web Audio air-whoosh
+      const angularSpeed = (carouselAngleRef.current - prevAngle) / Math.max(dt, 0.001) * 0.016;
+      soundEngine.updateScrollWhoosh(angularSpeed);
 
       // Determine front-most (hero) beer
       let bestCos = -2;
@@ -580,6 +676,13 @@ export default function BeerCarouselScene({
         onHeroChange?.(bestBeer);
       }
     } else {
+      // Keep background ring smoothly settling onto selected slot even while inspecting
+      carouselAngleRef.current = THREE.MathUtils.damp(
+        carouselAngleRef.current,
+        targetCarouselAngleRef.current,
+        6.2,
+        dt
+      );
       // Elastic spring-damper for the locked +/- 45 deg bottle inspection
       soundEngine.updateScrollWhoosh(0);
       const stiffness = pointerDownRef.current ? 160 : 85;
@@ -710,6 +813,7 @@ export default function BeerCarouselScene({
             inspectRotYRef={inspectRotYRef}
             isMobile={isMobile}
             onSelect={onSelectBeer}
+            onFocusIndex={focusCarouselIndex}
             isDraggingRef={isDraggingRef}
           />
         ))}
