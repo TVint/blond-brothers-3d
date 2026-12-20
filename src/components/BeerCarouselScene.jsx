@@ -189,14 +189,13 @@ function CarouselBottleSlot({
     const ringZ = Math.cos(a) * r;
     const frontFactor = (Math.cos(a) + 1) * 0.5; // 1 at front, 0 at back
 
-    // Subtle floating lift for the front-most hero bottle
-    const heroLift = !hasSelection ? Math.pow(frontFactor, 4) * 0.14 : 0;
-    const hoverLift = hovered && !hasSelection ? 0.1 : 0;
-    const ringY = heroLift + hoverLift - recede * 1.1;
+    // Subtle lift on hover, bottles rest naturally on the round table
+    const hoverLift = hovered && !hasSelection ? 0.06 : 0;
+    const ringY = hoverLift - recede * 1.1;
 
-    // Target hero inspection coordinates (center-left on desktop, top-center on mobile)
+    // Target hero inspection coordinates (resting on tabletop on desktop, upper half on mobile)
     const targetX = isMobile ? 0.0 : -1.55;
-    const targetY = isMobile ? 0.96 : 0.04;
+    const targetY = isMobile ? 0.92 : 0.1;
     const targetZ = isMobile ? 3.2 : 4.2;
 
     // Smooth blend between carousel ring and inspection hero spot
@@ -297,16 +296,16 @@ export default function BeerCarouselScene({
 
   const ringRadius = isMobile ? 3.85 : 4.65;
 
-  // Responsive camera framing
+  // Responsive camera framing — low, nearly parallel to the round table surface
   useEffect(() => {
-    const targetCamPos = isMobile ? [0, 1.35, 11.6] : [0, 1.25, 10.3];
+    const targetCamPos = isMobile ? [0, 0.32, 11.8] : [0, 0.22, 10.4];
     gsap.to(camera.position, {
       x: targetCamPos[0],
       y: targetCamPos[1],
       z: targetCamPos[2],
       duration: 0.8,
       ease: 'power2.out',
-      onUpdate: () => camera.lookAt(0, isMobile ? -0.05 : -0.1, 0),
+      onUpdate: () => camera.lookAt(0, isMobile ? -0.22 : -0.34, 0),
     });
   }, [isMobile, camera]);
 
@@ -678,26 +677,53 @@ export default function BeerCarouselScene({
         accentColor={selectedBeer?.palette.accent || NEUTRAL_THEME.accent}
       />
 
-      {/* Semi-reflective dark studio floor + crisp contact shadows */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.32, 0]} receiveShadow>
-        <planeGeometry args={[60, 60]} />
-        <meshStandardMaterial
-          color="#0a0a0d"
-          roughness={0.28}
-          metalness={0.62}
-          envMapIntensity={0.75}
-        />
-      </mesh>
+      {/* Round Café / Studio Table supporting the rotating bottles */}
+      <group position={[0, isMobile ? -1.07 : -1.23, 0]}>
+        {/* Main round tabletop (receives real spotlight shadows) */}
+        <mesh position={[0, -0.055, 0]} receiveShadow>
+          <cylinderGeometry args={[ringRadius + 0.72, ringRadius + 0.68, 0.11, 72]} />
+          <meshStandardMaterial
+            color="#111116"
+            roughness={0.26}
+            metalness={0.58}
+            envMapIntensity={0.6}
+          />
+        </mesh>
 
+        {/* Subtle brushed-metal rim around the round table */}
+        <mesh position={[0, -0.005, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[ringRadius + 0.72, 0.016, 12, 96]} />
+          <meshStandardMaterial
+            color="#3a352c"
+            roughness={0.32}
+            metalness={0.85}
+            envMapIntensity={0.9}
+          />
+        </mesh>
+
+        {/* Table pedestal column */}
+        <mesh position={[0, -1.35, 0]}>
+          <cylinderGeometry args={[0.55, 0.85, 2.5, 32]} />
+          <meshStandardMaterial color="#0b0b0e" roughness={0.45} metalness={0.65} />
+        </mesh>
+      </group>
+
+      {/* Contact shadows right on the tabletop surface */}
       <ContactShadows
-        position={[0, -1.31, 0]}
-        opacity={0.72}
-        scale={18}
-        blur={2.1}
-        far={4.5}
+        position={[0, isMobile ? -1.068 : -1.228, 0]}
+        opacity={0.78}
+        scale={ringRadius * 2.5}
+        blur={1.9}
+        far={3.5}
         resolution={512}
         color="#000000"
       />
+
+      {/* Deep studio floor below the table */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -3.5, 0]} receiveShadow>
+        <planeGeometry args={[60, 60]} />
+        <meshStandardMaterial color="#070709" roughness={0.5} metalness={0.3} />
+      </mesh>
     </>
   );
 }
