@@ -120,7 +120,7 @@ function CarouselBottleSlot({
   const isHero = !hasSelection && heroId === beer.id;
 
   // Animated state driven by GSAP (0 = in carousel, 1 = selected/receded)
-  const baseScale = isMobile ? 0.66 : 0.76;
+  const baseScale = isMobile ? 0.65 : 0.74;
   const animState = useRef({
     blend: 0, // 0 = carousel ring, 1 = focused position
     recede: 0, // 0 = normal, 1 = pushed back & faded out
@@ -151,7 +151,7 @@ function CarouselBottleSlot({
         blend: 1,
         recede: 0,
         opacity: 1,
-        scale: isMobile ? 0.66 : 0.82,
+        scale: isMobile ? 0.65 : 0.78,
         duration: 1.05,
         ease: 'power3.inOut',
       });
@@ -190,13 +190,14 @@ function CarouselBottleSlot({
     const ringZ = Math.cos(a) * r;
     const frontFactor = (Math.cos(a) + 1) * 0.5; // 1 at front, 0 at back
 
-    // Subtle lift on hover, bottles rest naturally on the round table
+    // Elevated base Y so the bottle & its label sit high and completely clear of the bottom HUD
+    const baseElevationY = isMobile ? 0.58 : 0.42;
     const hoverLift = hovered && !hasSelection ? 0.06 : 0;
-    const ringY = hoverLift - recede * 1.1;
+    const ringY = baseElevationY + hoverLift - recede * 1.1;
 
-    // Target hero inspection coordinates (resting on tabletop on desktop, upper half on mobile)
+    // Target hero inspection coordinates (elevated so full label & bottle remain unobstructed)
     const targetX = isMobile ? 0.0 : -1.55;
-    const targetY = isMobile ? 0.92 : 0.1;
+    const targetY = isMobile ? 1.08 : 0.48;
     const targetZ = isMobile ? 3.2 : 4.2;
 
     // Smooth blend between carousel ring and inspection hero spot
@@ -309,17 +310,18 @@ export default function BeerCarouselScene({
   const lastHeroIdRef = useRef(BEERS[0].id);
 
   const ringRadius = isMobile ? 3.85 : 4.65;
+  const tableSurfaceY = isMobile ? -0.47 : -0.78;
 
-  // Responsive camera framing — heroic low-angle slightly below label midline, tilting subtly upward
+  // Responsive camera framing — slightly below the elevated label midline, looking subtly upward
   useEffect(() => {
-    const targetCamPos = isMobile ? [0, -0.62, 11.85] : [0, -0.76, 10.45];
+    const targetCamPos = isMobile ? [0, -0.18, 12.0] : [0, -0.45, 10.85];
     gsap.to(camera.position, {
       x: targetCamPos[0],
       y: targetCamPos[1],
       z: targetCamPos[2],
       duration: 0.8,
       ease: 'power2.out',
-      onUpdate: () => camera.lookAt(0, isMobile ? -0.02 : -0.14, 0),
+      onUpdate: () => camera.lookAt(0, isMobile ? 0.12 : 0.02, 0),
     });
   }, [isMobile, camera]);
 
@@ -387,9 +389,9 @@ export default function BeerCarouselScene({
   // Spotlight target & position tracking (illuminates only the focused/selected bottle)
   const heroSpotTarget = useMemo(() => {
     if (selectedBeer) {
-      return isMobile ? [0.0, -0.35, 3.2] : [-1.55, -1.25, 4.2];
+      return isMobile ? [0.0, 0.05, 3.2] : [-1.55, -0.78, 4.2];
     }
-    return isMobile ? [0.0, -1.1, ringRadius] : [0.0, -1.15, ringRadius];
+    return isMobile ? [0.0, -0.47, ringRadius] : [0.0, -0.78, ringRadius];
   }, [selectedBeer, isMobile, ringRadius]);
 
   useEffect(() => {
@@ -434,7 +436,7 @@ export default function BeerCarouselScene({
     if (frontSpotRef.current) {
       gsap.to(frontSpotRef.current.position, {
         x: heroSpotTarget[0] + (selectedBeer ? 0.35 : 0.0),
-        y: 0.35,
+        y: isMobile ? 0.85 : 0.75,
         z: heroSpotTarget[2] + 3.2,
         duration: 1.0,
         ease: 'power3.inOut',
@@ -774,9 +776,9 @@ export default function BeerCarouselScene({
         active={Boolean(selectedBeer)}
       />
 
-      {/* Crisp low-angle label accent fill */}
+      {/* Crisp low-angle label accent fill aligned with raised label height */}
       <pointLight
-        position={[selectedBeer && !isMobile ? -1.1 : 0.0, -0.68, 7.5]}
+        position={[selectedBeer && !isMobile ? -1.1 : 0.0, -0.22, 7.5]}
         intensity={selectedBeer ? 2.6 : 2.0}
         distance={5.4}
         decay={1.8}
@@ -825,8 +827,8 @@ export default function BeerCarouselScene({
         accentColor={selectedBeer?.palette.accent || NEUTRAL_THEME.accent}
       />
 
-      {/* Round Café / Studio Table supporting the rotating bottles */}
-      <group position={[0, isMobile ? -1.07 : -1.23, 0]}>
+      {/* Round Café / Studio Table raised right beneath the elevated bottles */}
+      <group position={[0, tableSurfaceY, 0]}>
         {/* Main round tabletop (receives real spotlight shadows) */}
         <mesh position={[0, -0.055, 0]} receiveShadow>
           <cylinderGeometry args={[ringRadius + 0.72, ringRadius + 0.68, 0.11, 72]} />
@@ -850,15 +852,15 @@ export default function BeerCarouselScene({
         </mesh>
 
         {/* Table pedestal column */}
-        <mesh position={[0, -1.35, 0]}>
-          <cylinderGeometry args={[0.55, 0.85, 2.5, 32]} />
+        <mesh position={[0, -1.55, 0]}>
+          <cylinderGeometry args={[0.55, 0.85, 2.9, 32]} />
           <meshStandardMaterial color="#0b0b0e" roughness={0.45} metalness={0.65} />
         </mesh>
       </group>
 
       {/* Contact shadows right on the tabletop surface */}
       <ContactShadows
-        position={[0, isMobile ? -1.068 : -1.228, 0]}
+        position={[0, tableSurfaceY + 0.002, 0]}
         opacity={0.78}
         scale={ringRadius * 2.5}
         blur={1.9}
