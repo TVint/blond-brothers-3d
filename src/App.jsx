@@ -48,8 +48,29 @@ function LoadingCurtain() {
 export default function App() {
   const [selectedBeer, setSelectedBeer] = useState(null);
   const [heroBeer, setHeroBeer] = useState(BEERS[0]);
-  const [audioEnabled, setAudioEnabled] = useState(false);
+  const [audioEnabled, setAudioEnabled] = useState(true);
   const carouselControlRef = useRef(null);
+
+  // Unlock soft electronic music automatically on first user gesture
+  useEffect(() => {
+    const unlock = () => {
+      soundEngine.ensureStarted();
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('wheel', unlock);
+      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('touchstart', unlock);
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('wheel', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    window.addEventListener('touchstart', unlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('wheel', unlock);
+      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('touchstart', unlock);
+    };
+  }, []);
 
   const handleSelectBeer = useCallback((beer) => {
     setSelectedBeer(beer);
@@ -110,7 +131,7 @@ export default function App() {
           </button>
         </div>
 
-        {/* Discreet Web Audio Sound Design Toggle (OFF by default) */}
+        {/* Discreet Web Audio Sound Design & Soft Music Toggle (ON by default) */}
         <button
           type="button"
           onClick={handleToggleAudio}
@@ -120,7 +141,7 @@ export default function App() {
               : 'border-white/12 bg-black/40 text-white/55 hover:border-white/25 hover:text-white/85'
           }`}
           aria-pressed={audioEnabled}
-          title={audioEnabled ? 'Disattiva audio ambientale' : 'Attiva micro sound design'}
+          title={audioEnabled ? 'Disattiva musica e audio' : 'Attiva musica elettronica soft'}
         >
           {audioEnabled ? (
             <Volume2 className="h-3.5 w-3.5 text-amber-300" />
