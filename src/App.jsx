@@ -50,6 +50,14 @@ export default function App() {
   const [heroBeer, setHeroBeer] = useState(BEERS[0]);
   const [audioEnabled, setAudioEnabled] = useState(true);
   const carouselControlRef = useRef(null);
+  const mobileMenuRef = useRef(null);
+
+  // Keep mobile bottom menu centered on the active hero beer
+  useEffect(() => {
+    if (!mobileMenuRef.current || selectedBeer) return;
+    const activeEl = mobileMenuRef.current.querySelector(`[data-beer-id="${heroBeer.id}"]`);
+    activeEl?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [heroBeer, selectedBeer]);
 
   // Unlock soft electronic music automatically on first user gesture
   useEffect(() => {
@@ -178,19 +186,19 @@ export default function App() {
 
       {/* Bottom Carousel HUD (visible only when no beer is selected) */}
       <div
-        className={`pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center pb-5 pt-10 transition-all duration-500 md:pb-7 ${
+        className={`pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center pb-4 pt-8 transition-all duration-500 md:pb-7 ${
           selectedBeer
             ? 'translate-y-8 opacity-0'
             : 'translate-y-0 opacity-100'
         }`}
       >
         {/* Active front-hero beer label + CTA */}
-        <div className="pointer-events-auto mb-3 flex items-center gap-4 md:gap-7">
+        <div className="pointer-events-auto mb-3 flex items-center gap-3 md:gap-7">
           <button
             type="button"
             onClick={() => carouselControlRef.current?.step(1)}
             aria-label="Birra precedente"
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-black/45 text-white/70 backdrop-blur-md transition-all hover:border-white/35 hover:bg-white/10 hover:text-white"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-black/50 text-white/70 backdrop-blur-md transition-all hover:border-white/35 hover:bg-white/10 hover:text-white md:h-10 md:w-10"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -198,19 +206,19 @@ export default function App() {
           <button
             type="button"
             onClick={() => handleSelectBeer(heroBeer)}
-            className="group flex min-w-[210px] cursor-pointer flex-col items-center rounded-2xl border border-white/10 bg-black/45 px-6 py-2.5 text-center backdrop-blur-xl transition-all hover:border-white/30 hover:bg-black/65 md:min-w-[270px]"
+            className="group flex min-w-[205px] cursor-pointer flex-col items-center rounded-2xl border border-white/12 bg-black/55 px-5 py-2 text-center backdrop-blur-xl transition-all hover:border-white/30 hover:bg-black/75 md:min-w-[270px] md:px-6 md:py-2.5"
           >
             <span
-              className="text-[10px] font-semibold tracking-[0.24em] uppercase"
+              className="text-[10px] font-semibold tracking-[0.22em] uppercase"
               style={{ color: heroBeer.palette.textAccent }}
             >
               {heroBeer.style} · {heroBeer.abv.toFixed(1)}%
             </span>
-            <span className="font-display mt-0.5 text-lg font-extrabold tracking-tight text-white md:text-xl">
+            <span className="font-display mt-0.5 text-base font-extrabold tracking-tight text-white md:text-xl">
               {heroBeer.name}
             </span>
-            <span className="mt-0.5 text-[10px] tracking-[0.18em] uppercase text-white/45 transition-colors group-hover:text-white/80">
-              Clicca sulla bottiglia per degustare
+            <span className="mt-0.5 text-[10px] tracking-[0.16em] uppercase text-white/50 transition-colors group-hover:text-white/85">
+              Tocca per degustare
             </span>
           </button>
 
@@ -218,14 +226,55 @@ export default function App() {
             type="button"
             onClick={() => carouselControlRef.current?.step(-1)}
             aria-label="Birra successiva"
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-black/45 text-white/70 backdrop-blur-md transition-all hover:border-white/35 hover:bg-white/10 hover:text-white"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-black/50 text-white/70 backdrop-blur-md transition-all hover:border-white/35 hover:bg-white/10 hover:text-white md:h-10 md:w-10"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Minimal indicator dots for all 9 beers */}
-        <div className="pointer-events-auto mb-2.5 flex items-center gap-2">
+        {/* Mobile-first scrollable bottom menu for instant beer consultation */}
+        <nav
+          ref={mobileMenuRef}
+          aria-label="Menu birre mobile"
+          className="no-scrollbar pointer-events-auto mb-2 flex w-full items-center gap-2 overflow-x-auto px-4 py-1 md:hidden"
+        >
+          {BEERS.map((b, idx) => {
+            const active = b.id === heroBeer.id;
+            return (
+              <button
+                key={b.id}
+                data-beer-id={b.id}
+                type="button"
+                onClick={() => {
+                  if (active) {
+                    handleSelectBeer(b);
+                  } else {
+                    carouselControlRef.current?.focusBeerIndex(idx);
+                  }
+                }}
+                className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 backdrop-blur-md transition-all ${
+                  active
+                    ? 'border-white/40 bg-white/15 text-white shadow-lg'
+                    : 'border-white/10 bg-black/50 text-white/60'
+                }`}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: b.palette.accent }}
+                />
+                <span className="text-[11px] font-semibold tracking-wider uppercase whitespace-nowrap">
+                  {b.name}
+                </span>
+                <span className="text-[10px] text-white/45 whitespace-nowrap">
+                  {b.abv.toFixed(1)}%
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Desktop minimal indicator dots */}
+        <div className="pointer-events-auto mb-2.5 hidden items-center gap-2 md:flex">
           {BEERS.map((b, idx) => {
             const active = b.id === heroBeer.id;
             return (
@@ -249,14 +298,18 @@ export default function App() {
         </div>
 
         {/* Subtle gesture instruction */}
-        <div className="flex items-center gap-2 text-[10px] tracking-[0.2em] uppercase text-white/35">
+        <div className="hidden items-center gap-2 text-[10px] tracking-[0.2em] uppercase text-white/35 md:flex">
           <MoveHorizontal className="h-3.5 w-3.5" />
           <span>Trascina o scorri per ruotare il carosello</span>
         </div>
       </div>
 
       {/* Editorial Detail Panel (when a beer is selected) */}
-      <BeerDetailPanel beer={selectedBeer} onClose={handleCloseDetail} />
+      <BeerDetailPanel
+        beer={selectedBeer}
+        onClose={handleCloseDetail}
+        onSelectBeer={handleSelectBeer}
+      />
     </div>
   );
 }

@@ -47,6 +47,14 @@
   border-radius: 999px;
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 @keyframes pulseRing {
   0% {
     transform: scale(0.95);

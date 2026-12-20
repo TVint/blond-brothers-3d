@@ -1,9 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ArrowLeft, Droplets, Flame, Hop, Thermometer } from 'lucide-react';
+import { BEERS } from '../data/beers';
 
-export default function BeerDetailPanel({ beer, onClose }) {
+export default function BeerDetailPanel({ beer, onClose, onSelectBeer }) {
   const panelRef = useRef(null);
+  const mobileStripRef = useRef(null);
 
   useEffect(() => {
     if (!beer || !panelRef.current) return;
@@ -22,6 +24,12 @@ export default function BeerDetailPanel({ beer, onClose }) {
       );
     }, panelRef);
     return () => ctx.revert();
+  }, [beer]);
+
+  useEffect(() => {
+    if (!beer || !mobileStripRef.current) return;
+    const activeEl = mobileStripRef.current.querySelector(`[data-beer-id="${beer.id}"]`);
+    activeEl?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }, [beer]);
 
   if (!beer) return null;
@@ -51,7 +59,7 @@ export default function BeerDetailPanel({ beer, onClose }) {
         />
 
         {/* Top Bar: Back button + ESC hint */}
-        <div className="editorial-reveal mb-5 flex items-center justify-between">
+        <div className="editorial-reveal mb-4 flex items-center justify-between md:mb-5">
           <button
             type="button"
             onClick={onClose}
@@ -64,6 +72,37 @@ export default function BeerDetailPanel({ beer, onClose }) {
           <span className="hidden rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] tracking-widest text-white/45 md:inline-block">
             ESC
           </span>
+        </div>
+
+        {/* Mobile-first Quick Consultation Menu inside detail sheet */}
+        <div
+          ref={mobileStripRef}
+          className="no-scrollbar mb-4 flex items-center gap-2 overflow-x-auto pb-1 md:hidden"
+        >
+          {BEERS.map((item) => {
+            const active = item.id === beer.id;
+            return (
+              <button
+                key={item.id}
+                data-beer-id={item.id}
+                type="button"
+                onClick={() => onSelectBeer?.(item)}
+                className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-left transition-all ${
+                  active
+                    ? 'border-white/40 bg-white/14 text-white'
+                    : 'border-white/10 bg-white/[0.03] text-white/55'
+                }`}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: item.palette.accent }}
+                />
+                <span className="text-[11px] font-semibold tracking-wider uppercase whitespace-nowrap">
+                  {item.name}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Style & Format Eyebrow */}

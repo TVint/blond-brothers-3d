@@ -11,6 +11,90 @@ import { soundEngine } from '../utils/soundEngine';
 const MAX_INSPECT_ANGLE = Math.PI / 4; // Strict +/- 45 deg lock (never reveals back)
 
 /**
+ * Volumetric single-beam spotlight cone above the focused/selected bottle
+ */
+function SpotlightBeam({ targetPos, color = '#fff6dc', active = false }) {
+  const meshRef = useRef();
+  const matRef = useRef();
+
+  const uniforms = useMemo(
+    () => ({
+      uColor: { value: new THREE.Color(color) },
+      uOpacity: { value: 0.08 },
+    }),
+    []
+  );
+
+  useEffect(() => {
+    if (!matRef.current) return;
+    const nextCol = new THREE.Color(color);
+    gsap.to(matRef.current.uniforms.uColor.value, {
+      r: nextCol.r,
+      g: nextCol.g,
+      b: nextCol.b,
+      duration: 1.0,
+      ease: 'power2.inOut',
+    });
+    gsap.to(matRef.current.uniforms.uOpacity, {
+      value: active ? 0.16 : 0.075,
+      duration: 0.9,
+      ease: 'power2.out',
+    });
+  }, [color, active]);
+
+  useEffect(() => {
+    if (!meshRef.current) return;
+    gsap.to(meshRef.current.position, {
+      x: targetPos[0],
+      y: targetPos[1] + 2.35,
+      z: targetPos[2],
+      duration: 1.0,
+      ease: 'power3.inOut',
+    });
+  }, [targetPos]);
+
+  return (
+    <mesh ref={meshRef} position={[targetPos[0], targetPos[1] + 2.35, targetPos[2]]}>
+      <cylinderGeometry args={[0.24, 1.85, 6.4, 36, 1, true]} />
+      <shaderMaterial
+        ref={matRef}
+        transparent
+        depthWrite={false}
+        side={THREE.DoubleSide}
+        blending={THREE.AdditiveBlending}
+        uniforms={uniforms}
+        vertexShader={`
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vViewPos;
+          void main() {
+            vUv = uv;
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            vNormal = normalize(normalMatrix * normal);
+            vViewPos = -mvPosition.xyz;
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `}
+        fragmentShader={`
+          uniform vec3 uColor;
+          uniform float uOpacity;
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vViewPos;
+          void main() {
+            vec3 viewDir = normalize(vViewPos);
+            float fresnel = pow(abs(dot(vNormal, viewDir)), 1.65);
+            float verticalFade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+            float alpha = fresnel * verticalFade * uOpacity;
+            gl_FragColor = vec4(uColor, alpha);
+          }
+        `}
+      />
+    </mesh>
+  );
+}
+
+/**
  * Individual animated slot inside the 3D carousel.
  * Handles GSAP transitions between ring layout and hero inspection layout.
  */
@@ -112,7 +196,7 @@ function CarouselBottleSlot({
 
     // Target hero inspection coordinates (center-left on desktop, top-center on mobile)
     const targetX = isMobile ? 0.0 : -1.55;
-    const targetY = isMobile ? 0.88 : 0.04;
+    const targetY = isMobile ? 0.96 : 0.04;
     const targetZ = isMobile ? 3.2 : 4.2;
 
     // Smooth blend between carousel ring and inspection hero spot
@@ -190,6 +274,7 @@ export default function BeerCarouselScene({
   const rimLeftRef = useRef();
   const rimRightRef = useRef();
   const spotKeyRef = useRef();
+  const spotTarget = useMemo(() => new THREE.Object3D(), []);
 
   // Carousel physics refs
   const carouselAngleRef = useRef(0);
@@ -257,6 +342,43 @@ export default function BeerCarouselScene({
       carouselVelocityRef.current = 0;
     }
   }, [selectedBeer]);
+
+  // Spotlight target & position tracking (illuminates only the focused/selected bottle)
+  const heroSpotTarget = useMemo(() => {
+    if (selectedBeer) {
+      return isMobile ? [0.0, -0.35, 3.2] : [-1.55, -1.25, 4.2];
+    }
+    return isMobile ? [0.0, -1.1, ringRadius] : [0.0, -1.15, ringRadius];
+  }, [selectedBeer, isMobile, ringRadius]);
+
+  useEffect(() => {
+    scene.add(spotTarget);
+    if (spotKeyRef.current) {
+      spotKeyRef.current.target = spotTarget;
+    }
+    return () => {
+      scene.remove(spotTarget);
+    };
+  }, [scene, spotTarget]);
+
+  useEffect(() => {
+    gsap.to(spotTarget.position, {
+      x: heroSpotTarget[0],
+      y: heroSpotTarget[1],
+      z: heroSpotTarget[2],
+      duration: 1.0,
+      ease: 'power3.inOut',
+    });
+    if (spotKeyRef.current) {
+      gsap.to(spotKeyRef.current.position, {
+        x: heroSpotTarget[0] + (selectedBeer ? 0.25 : 0.0),
+        y: 5.2,
+        z: heroSpotTarget[2] + 1.05,
+        duration: 1.0,
+        ease: 'power3.inOut',
+      });
+    }
+  }, [heroSpotTarget, spotTarget, selectedBeer]);
 
   // Chameleon Background, FogExp2 & Rim Lights Color Morphing (GSAP)
   const bgColorRef = useRef(new THREE.Color(NEUTRAL_THEME.bg));
@@ -457,80 +579,78 @@ export default function BeerCarouselScene({
 
   return (
     <>
-      {/* Procedural Studio Softbox Environment (zero external HDRI latency, crisp vertical glass speculars) */}
-      <Environment resolution={256} frames={1} environmentIntensity={0.85}>
+      {/* Procedural Studio Softbox Environment (subdued so shadowed bottles stay dark) */}
+      <Environment resolution={256} frames={1} environmentIntensity={0.34}>
         {/* Overhead key softbox */}
         <Lightformer
           form="rect"
-          intensity={2.2}
+          intensity={1.8}
           color="#fffaf0"
-          scale={[10, 4, 1]}
+          scale={[8, 3, 1]}
           position={[0, 7, 2]}
           rotation={[Math.PI / 2, 0, 0]}
         />
         {/* Tall left vertical studio strip-box (sculpts bottle glass edge) */}
         <Lightformer
           form="rect"
-          intensity={3.4}
+          intensity={2.4}
           color="#fff4e0"
-          scale={[1.6, 12, 1]}
+          scale={[1.4, 10, 1]}
           position={[-6, 1, 3]}
           rotation={[0, Math.PI / 2.5, 0]}
         />
         {/* Tall right vertical studio strip-box */}
         <Lightformer
           form="rect"
-          intensity={3.0}
+          intensity={2.1}
           color="#e4efff"
-          scale={[1.6, 12, 1]}
+          scale={[1.4, 10, 1]}
           position={[6, 1, 3]}
           rotation={[0, -Math.PI / 2.5, 0]}
         />
-        {/* Subtle back halo for amber liquid translucency */}
-        <Lightformer
-          form="ring"
-          intensity={1.5}
-          color="#ffdca0"
-          scale={5}
-          position={[0, 1.5, -6]}
-        />
       </Environment>
 
-      {/* Base ambient fill */}
-      <ambientLight intensity={0.28} />
+      {/* Very low ambient so non-selected bottles remain in dramatic shadow */}
+      <ambientLight intensity={0.07} />
 
-      {/* Front-hero key light (illuminates front bottle more crisply than background ones) */}
+      {/* Single Theatrical Overhead Spotlight (casts real bottle shadow onto studio floor) */}
       <spotLight
         ref={spotKeyRef}
-        position={[0.8, 5.2, 8.8]}
-        angle={0.42}
-        penumbra={0.82}
-        intensity={selectedBeer ? 3.2 : 2.6}
-        color="#fff9ef"
+        position={[0.0, 5.2, ringRadius + 1.05]}
+        angle={selectedBeer ? 0.24 : 0.28}
+        penumbra={0.68}
+        intensity={selectedBeer ? 26 : 18}
+        distance={16}
+        decay={1.2}
+        color="#fff8ea"
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
-        shadow-bias={-0.0004}
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
+        shadow-bias={-0.00025}
+        shadow-normalBias={0.02}
       />
 
-      {/* Sculpting Lateral Rim Light — Left (morphs with beer palette) */}
+      {/* Visible Volumetric Light Beam */}
+      <SpotlightBeam
+        targetPos={heroSpotTarget}
+        color={selectedBeer ? selectedBeer.palette.textAccent : '#fff3d6'}
+        active={Boolean(selectedBeer)}
+      />
+
+      {/* Sculpting Lateral Rim Lights (subdued in carousel, focused when a beer is selected) */}
       <directionalLight
         ref={rimLeftRef}
         position={[-6.5, 2.2, 2.8]}
-        intensity={2.4}
+        intensity={selectedBeer ? 1.85 : 0.45}
         color={NEUTRAL_THEME.rimLeft}
       />
 
-      {/* Sculpting Lateral Rim Light — Right (morphs with beer palette) */}
       <directionalLight
         ref={rimRightRef}
         position={[6.5, 1.8, 2.2]}
-        intensity={2.1}
+        intensity={selectedBeer ? 1.65 : 0.4}
         color={NEUTRAL_THEME.rimRight}
       />
-
-      {/* Subtle warm back-rim for glass silhouette glow */}
-      <pointLight position={[0, 1.5, -2.5]} intensity={1.4} color="#ffd99a" distance={14} />
 
       {/* 3D Beer Carousel */}
       <group>
