@@ -200,9 +200,9 @@ export default function BeerBottle({
   }, [labelMap]);
 
   // Strong contrast between spotlighted hero/selected bottle and shadowed background bottles
-  const envBoost = isSelected ? 1.85 : isHero ? 1.45 : 0.18;
-  const labelEnvBoost = isSelected ? 1.45 : isHero ? 1.15 : 0.15;
-  const labelColorTint = isSelected || isHero ? '#ffffff' : '#5a5a62';
+  const envBoost = isSelected ? 2.85 : isHero ? 2.35 : 0.16;
+  const labelEnvBoost = isSelected ? 2.25 : isHero ? 1.85 : 0.14;
+  const labelColorTint = isSelected || isHero ? '#ffffff' : '#52525a';
 
   // Placeholder hook for future GLB support
   void glbUrl;
@@ -220,7 +220,7 @@ export default function BeerBottle({
           roughness={0.18}
           metalness={0.05}
           emissive={beer.glass.liquidColor}
-          emissiveIntensity={isSelected ? 0.14 : isHero ? 0.1 : 0.01}
+          emissiveIntensity={isSelected ? 0.26 : isHero ? 0.2 : 0.01}
           transparent={opacity < 0.99}
           opacity={opacity * 0.92}
         />
@@ -258,8 +258,8 @@ export default function BeerBottle({
           roughnessMap={foilMaps?.roughnessMap || null}
           bumpMap={foilMaps?.bumpMap || null}
           bumpScale={0.008}
-          metalness={0.85}
-          roughness={0.85}
+          metalness={0.55}
+          roughness={0.82}
           envMapIntensity={labelEnvBoost}
           transparent={opacity < 0.99}
           opacity={opacity}

@@ -36,7 +36,7 @@ function SpotlightBeam({ targetPos, color = '#fff6dc', active = false }) {
       ease: 'power2.inOut',
     });
     gsap.to(matRef.current.uniforms.uOpacity, {
-      value: active ? 0.16 : 0.075,
+      value: active ? 0.22 : 0.12,
       duration: 0.9,
       ease: 'power2.out',
     });
@@ -273,7 +273,9 @@ export default function BeerCarouselScene({
   const rimLeftRef = useRef();
   const rimRightRef = useRef();
   const spotKeyRef = useRef();
+  const frontSpotRef = useRef();
   const spotTarget = useMemo(() => new THREE.Object3D(), []);
+  const labelSpotTarget = useMemo(() => new THREE.Object3D(), []);
 
   // Carousel physics refs
   const carouselAngleRef = useRef(0);
@@ -352,13 +354,18 @@ export default function BeerCarouselScene({
 
   useEffect(() => {
     scene.add(spotTarget);
+    scene.add(labelSpotTarget);
     if (spotKeyRef.current) {
       spotKeyRef.current.target = spotTarget;
     }
+    if (frontSpotRef.current) {
+      frontSpotRef.current.target = labelSpotTarget;
+    }
     return () => {
       scene.remove(spotTarget);
+      scene.remove(labelSpotTarget);
     };
-  }, [scene, spotTarget]);
+  }, [scene, spotTarget, labelSpotTarget]);
 
   useEffect(() => {
     gsap.to(spotTarget.position, {
@@ -368,16 +375,32 @@ export default function BeerCarouselScene({
       duration: 1.0,
       ease: 'power3.inOut',
     });
+    gsap.to(labelSpotTarget.position, {
+      x: heroSpotTarget[0],
+      y: heroSpotTarget[1] + 0.65,
+      z: heroSpotTarget[2],
+      duration: 1.0,
+      ease: 'power3.inOut',
+    });
     if (spotKeyRef.current) {
       gsap.to(spotKeyRef.current.position, {
         x: heroSpotTarget[0] + (selectedBeer ? 0.25 : 0.0),
         y: 5.2,
-        z: heroSpotTarget[2] + 1.05,
+        z: heroSpotTarget[2] + 1.75,
         duration: 1.0,
         ease: 'power3.inOut',
       });
     }
-  }, [heroSpotTarget, spotTarget, selectedBeer]);
+    if (frontSpotRef.current) {
+      gsap.to(frontSpotRef.current.position, {
+        x: heroSpotTarget[0] + (selectedBeer ? 0.35 : 0.0),
+        y: 0.35,
+        z: heroSpotTarget[2] + 3.2,
+        duration: 1.0,
+        ease: 'power3.inOut',
+      });
+    }
+  }, [heroSpotTarget, spotTarget, labelSpotTarget, selectedBeer]);
 
   // Chameleon Background, FogExp2 & Rim Lights Color Morphing (GSAP)
   const bgColorRef = useRef(new THREE.Color(NEUTRAL_THEME.bg));
@@ -615,18 +638,30 @@ export default function BeerCarouselScene({
       {/* Single Theatrical Overhead Spotlight (casts real bottle shadow onto studio floor) */}
       <spotLight
         ref={spotKeyRef}
-        position={[0.0, 5.2, ringRadius + 1.05]}
-        angle={selectedBeer ? 0.24 : 0.28}
-        penumbra={0.68}
-        intensity={selectedBeer ? 26 : 18}
+        position={[0.0, 5.2, ringRadius + 1.75]}
+        angle={selectedBeer ? 0.26 : 0.3}
+        penumbra={0.65}
+        intensity={selectedBeer ? 52 : 38}
         distance={16}
-        decay={1.2}
-        color="#fff8ea"
+        decay={1.15}
+        color="#fff9ed"
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
         shadow-bias={-0.00025}
         shadow-normalBias={0.02}
+      />
+
+      {/* Focused Front Key Spotlight on the illuminated bottle's label & amber glass (zero spill on background bottles) */}
+      <spotLight
+        ref={frontSpotRef}
+        position={[0.0, 0.35, ringRadius + 3.2]}
+        angle={0.28}
+        penumbra={0.75}
+        intensity={selectedBeer ? 18 : 13}
+        distance={5.8}
+        decay={1.5}
+        color="#fffaf0"
       />
 
       {/* Visible Volumetric Light Beam */}
@@ -636,13 +671,13 @@ export default function BeerCarouselScene({
         active={Boolean(selectedBeer)}
       />
 
-      {/* Subtle front-low studio fill light dedicated to illuminating the front/selected label from below */}
+      {/* Crisp low-angle label accent fill */}
       <pointLight
         position={[selectedBeer && !isMobile ? -1.1 : 0.0, -0.68, 7.5]}
-        intensity={selectedBeer ? 1.5 : 1.15}
+        intensity={selectedBeer ? 2.6 : 2.0}
         distance={5.4}
-        decay={2}
-        color="#fff6e5"
+        decay={1.8}
+        color="#fff7e8"
       />
 
       {/* Sculpting Lateral Rim Lights (subdued in carousel, focused when a beer is selected) */}
